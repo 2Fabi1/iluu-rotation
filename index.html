@@ -197,9 +197,9 @@ const THUMBS={
 
 const ENV={Bay:["#1fa3b8","#0b4f66","#7fe3ef"],Coast:["#e0a33a","#7a4a16","#ffe1a1"],Island:["#2fbf71","#0f5a37","#a6f2c6"],Alpine:["#8fb8ff","#2b4170","#ffffff"],Rally:["#c46a2c","#5a2c10","#f1c08f"],Speed:["#e5484d","#5c1418","#ffb3b5"]};
 const MAP_MS=600000;
-const DEF={i:1,end:Date.UTC(2026,11,20,15,7,20),brk:30};
+const DEF={i:4,end:Date.UTC(2026,11,20,15,38,35),brk:30};
 let cal=DEF;
-try{const s=JSON.parse(localStorage.getItem('iluu-cal3')||'null');if(s&&Number.isFinite(s.end))cal=s}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('iluu-cal4')||'null');if(s&&Number.isFinite(s.end))cal=s}catch(e){}
 
 const N=MAPS.length;
 const slot=()=>MAP_MS+cal.brk*1000;
@@ -306,10 +306,10 @@ $('sf').addEventListener('submit',e=>{
   if(Date.now()-d.getTime()>12*3600000)d.setDate(d.getDate()+1);
   const brk=Math.max(0,Math.min(120,+$('sbrk').value||0));
   cal={i:+$('smap').value,end:d.getTime(),brk};
-  try{localStorage.setItem('iluu-cal3',JSON.stringify(cal))}catch(e){}
+  try{localStorage.setItem('iluu-cal4',JSON.stringify(cal))}catch(e){}
   $('syncmsg').textContent=`Synced: ${MAPS[cal.i].name} ends at ${tfmt(cal.end)}.`;refresh();
 });
-$('reset').addEventListener('click',()=>{cal=DEF;try{localStorage.removeItem('iluu-cal3')}catch(e){}fillSync();$('syncmsg').textContent='Back to the default timing.';refresh()});
+$('reset').addEventListener('click',()=>{cal=DEF;try{localStorage.removeItem('iluu-cal4')}catch(e){}fillSync();$('syncmsg').textContent='Back to the default timing.';refresh()});
 
 addEventListener("claude:export",e=>e.detail.setRows("#tb",MAPS.map(m=>({"#":m.i+1,Map:m.name,Author:m.author,Env:m.env,"Next start":dfmt(nextStarts(m.i,Date.now(),1)[0])}))));
 refresh();setInterval(tick,250);
