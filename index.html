@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ILUU v2 map rotation</title>
+<meta name="claude:search" content="A live tracker for the ILUU v2 map rotation that shows which map is playing now, a countdown to the next one and the upcoming queue. You can search any map to see the next times it comes up, in your own time zone, and re-sync the timing if it drifts. Dark asphalt look with purple accents, like a game server schedule or a rotation timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Questrial&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebf2,#14141a);--panel:light-dark(#ffffff,#1f1f28);--line:light-dark(#d6d4e2,#2e2e3b);--ink:light-dark(#16151d,#eeedf5);--dim:light-dark(#5d5b6c,#9a98ab);--acc:light-dark(#6a3df0,#9b7bff);--acc2:light-dark(#efeaff,#2a2244)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Questrial,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Josefin Sans",system-ui,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#0d0d12;color:#eeedf5;border-bottom:3px solid var(--acc)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
+header h1{font-size:22px}header h1 b{color:#9b7bff}
+#clock{font-size:15px;color:#b9b7c9}
+</style>
+<header><div class="wrap"><h1><b>ILUU v2</b> map rotation</h1><div id="clock"></div></div></header>
+
+<style>
+#hero{background:#0d0d12;color:#eeedf5;padding:22px 0 30px}
+#hero .wrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:center}
+#art{border-radius:16px;overflow:hidden;aspect-ratio:1/1;width:100%;max-width:360px;justify-self:center;background:#222;box-shadow:0 0 0 1px #2e2e3b}
+#art svg,#art img{display:block;width:100%;height:100%;object-fit:cover}
+#state{font-size:15px;color:#b9b7c9;letter-spacing:.02em}
+#state.brk{color:#ffcf5a}
+#mapname{font-size:clamp(32px,5vw,52px);margin:8px 0 10px}
+#meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#b9b7c9}
+#count{font-family:"Josefin Sans";font-weight:700;font-size:clamp(48px,8vw,84px);line-height:1;margin:22px 0 10px;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:#2b2b38;overflow:hidden}
+.bar i{display:block;height:100%;background:#9b7bff;width:0}
+#until{margin-top:10px;color:#b9b7c9;font-size:15px}
+@media(max-width:760px){#hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="hero"><div class="wrap">
+  <div id="art"></div>
+  <div>
+    <div id="state">Now playing</div>
+    <h2 id="mapname">…</h2>
+    <div id="meta"></div>
+    <div id="count">--:--</div>
+    <div class="bar"><i id="prog"></i></div>
+    <div id="until"></div>
+  </div>
+</div></section>
+
+<style>
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;padding-block:26px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.card h2{font-size:24px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.thumb{width:48px;height:48px;border-radius:6px;overflow:hidden}
+.thumb svg,.thumb img{width:100%;height:100%;display:block;object-fit:cover}
+.nm{font-weight:600}.sub{font-size:13px;color:var(--dim)}
+.tm{text-align:end;font-variant-numeric:tabular-nums}
+#q{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+#sugg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+#sugg button{min-height:36px;font-size:14px;padding:0 12px}
+#sugg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#res h3{font-size:24px;margin:14px 0 4px}
+#res .big{font-size:18px;margin:6px 0 10px}#res .big b{color:var(--acc)}
+.nowtag{background:var(--acc);color:#fff;border-radius:6px;padding:1px 8px;font-size:13px}
+@media(max-width:860px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main><div class="wrap">
+  <section class="card">
+    <h2>Find a map</h2>
+    <input id="q" type="search" placeholder="Type a map name, e.g. Acrobat" autocomplete="off" aria-label="Search maps">
+    <div id="sugg"></div>
+    <div id="res"></div>
+  </section>
+  <section class="card">
+    <h2>Up next</h2>
+    <div id="next"></div>
+  </section>
+</div></main>
+
+<style>
+#full{padding-bottom:26px}
+#full h2{font-size:28px;margin-bottom:4px}
+#full p{color:var(--dim);margin:0 0 14px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+th,td{padding:10px 12px;text-align:start;border-top:1px solid var(--line)}
+th{font-size:13px;color:var(--dim);font-weight:400;border-top:0}
+tr.cur td{background:var(--acc2)}
+tbody tr{cursor:pointer}
+td.n{color:var(--dim);font-variant-numeric:tabular-nums;width:3em}
+td.t{font-variant-numeric:tabular-nums}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<section id="full"><div class="wrap">
+  <h2>Full rotation</h2>
+  <p id="cyc"></p>
+  <table class="stack"><thead><tr><th>#</th><th>Map</th><th>Author</th><th>Env</th><th>Next start</th></tr></thead><tbody id="tb"></tbody></table>
+</div></section>
+
+<style>
+#sync{padding-bottom:40px}
+#sync details{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+#sync summary{cursor:pointer;font-family:"Josefin Sans";font-weight:700;font-size:20px;min-height:32px}
+#sync p{color:var(--dim);margin:8px 0 14px}
+.f{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.f label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+.f select,.f input{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+#apply{background:var(--acc);color:#fff;border-color:var(--acc)}
+#syncmsg{margin-top:10px;font-size:14px;color:var(--dim)}
+</style>
+<section id="sync"><div class="wrap">
+  <details>
+    <summary>Timing off? Re-sync</summary>
+    <p>Breaks are about 42 seconds, so predictions slowly drift. Pick the map that's on right now and the time it finishes, and everything recalculates. Saved in this browser only.</p>
+    <form class="f" id="sf">
+      <label>Map on now<select id="smap"></select></label>
+      <label>Finishes at<input id="send" type="time" step="1"></label>
+      <label>Break (sec)<input id="sbrk" type="number" min="0" max="120" step="1" style="width:6em"></label>
+      <button id="apply" type="submit">Apply</button>
+      <button id="reset" type="button">Reset to default</button>
+    </form>
+    <div id="syncmsg"></div>
+  </details>
+</div></section>
+
+<script>
+{
+const MAPS=[
+["Hop, Skip, Yeet","sosweetstar_v3","Bay"],
+["Wait, this isn't BayCar","arkes910","Coast"],
+["Just Let Go","rohodez","Bay"],
+["Switchback","rohodez","Bay"],
+["Chained Spin 180","rubenfedop2","Bay"],
+["Buildings, Between?","rubenfedop2","Bay"],
+["Spin 360 Electric Boogaloo","arkes910","Island"],
+["Contain Yourself","rohodez","Bay"],
+["Bay-Cation","rohodez","Island"],
+["Acrobat","arkes910","Bay"],
+["Festive Wish","arkes910","Alpine"],
+["Jump The Fence","arkes910","Rally"],
+["For The Legacy Books","arkes910","Coast"],
+["The One Piece!?","rohodez","Bay"],
+["Keep it Soft","sankophys","Bay"],
+["From Side To Side","arkes910","Bay"],
+["Cyclone","rohodez","Bay"],
+["Breaking The 3rd Wall","arkes910","Bay"],
+["Hole in Uno","arkes910","Bay"],
+["Gate Check","arkes910","Bay"],
+["Dry Fortune","arkes910","Speed"],
+["Popcorn Maker","rohodez","Bay"],
+["G-Turn","rubenfedop2","Bay"],
+["See the Three Stars","fabitm","Bay"],
+["Trash Coast","rubenfedop2","Bay"]
+].map(([name,author,env],i)=>({name,author,env,i}));
+
+// Thumbnails extracted from the track files.
+const THUMBS={
+"Acrobat": "thumbs/acrobat.webp",
+"Bay-Cation": "thumbs/bay-cation.webp",
+"Breaking The 3rd Wall": "thumbs/breaking-the-3rd-wall.webp",
+"Buildings, Between?": "thumbs/buildings-between.webp",
+"Chained Spin 180": "thumbs/chained-spin-180.webp",
+"Contain Yourself": "thumbs/contain-yourself.webp",
+"Cyclone": "thumbs/cyclone.webp",
+"Dry Fortune": "thumbs/dry-fortune.webp",
+"Festive Wish": "thumbs/festive-wish.webp",
+"For The Legacy Books": "thumbs/for-the-legacy-books.webp",
+"From Side To Side": "thumbs/from-side-to-side.webp",
+"G-Turn": "thumbs/g-turn.webp",
+"Gate Check": "thumbs/gate-check.webp",
+"Hole in Uno": "thumbs/hole-in-uno.webp",
+"Jump The Fence": "thumbs/jump-the-fence.webp",
+"Just Let Go": "thumbs/just-let-go.webp",
+"Keep it Soft": "thumbs/keep-it-soft.webp",
+"Popcorn Maker": "thumbs/popcorn-maker.webp",
+"Spin 360 Electric Boogaloo": "thumbs/spin-360-electric-boogaloo.webp",
+"Switchback": "thumbs/switchback.webp",
+"The One Piece!?": "thumbs/the-one-piece.webp",
+"Trash Coast": "thumbs/trash-coast.webp",
+"Wait, this isn't BayCar": "thumbs/wait-this-isn-t-baycar.webp",
+"Hop, Skip, Yeet": "thumbs/hop-skip-yeet.webp",
+"See the Three Stars": "thumbs/see-the-three-stars.webp"
+};
+
+const ENV={Bay:["#1fa3b8","#0b4f66","#7fe3ef"],Coast:["#e0a33a","#7a4a16","#ffe1a1"],Island:["#2fbf71","#0f5a37","#a6f2c6"],Alpine:["#8fb8ff","#2b4170","#ffffff"],Rally:["#c46a2c","#5a2c10","#f1c08f"],Speed:["#e5484d","#5c1418","#ffb3b5"]};
+const MAP_MS=600000;
+const DEF={i:1,end:Date.UTC(2026,11,20,15,7,20),brk:42};
+let cal=DEF;
+try{const s=JSON.parse(localStorage.getItem('iluu-cal2')||'null');if(s&&Number.isFinite(s.end))cal=s}catch(e){}
+
+const N=MAPS.length;
+const slot=()=>MAP_MS+cal.brk*1000;
+const cycle=()=>N*slot();
+const anchor=()=>cal.end-MAP_MS-cal.i*slot();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dur=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`};
+const rel=ms=>{const m=Math.round(ms/60000);if(m<1)return'under a minute';const h=Math.floor(m/60);return h?`${h}h ${m%60}m`:`${m} min`};
+const tfmt=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const dfmt=t=>{const d=new Date(t),n=new Date();const sd=(a,b)=>a.toDateString()===b.toDateString();const tm=new Date(n);tm.setDate(n.getDate()+1);const day=sd(d,n)?'Today':sd(d,tm)?'Tomorrow':d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'});return `${day}, ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`};
+
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function art(m){
+  if(THUMBS[m.name])return `<img src="${esc(THUMBS[m.name])}" alt="">`;
+  const [a,b,c]=ENV[m.env]||ENV.Bay;let h=hash(m.name);const r=()=>(h=Math.imul(h^h>>>15,2246822507)>>>0)/4294967296;
+  const y1=40+r()*40,y2=60+r()*50,y3=80+r()*40,x1=40+r()*60,x2=120+r()*60;
+  let hills='';for(let k=0;k<3;k++){const x=r()*320,w=80+r()*120,ht=30+r()*50;hills+=`<path d="M${x-w} 120 Q${x} ${120-ht} ${x+w} 120Z" fill="${b}" opacity="${.35+k*.2}"/>`}
+  const sky=m.env==='Speed'?`<g stroke="${c}" stroke-width="2" opacity=".5">${[20,40,60,80].map(y=>`<line x1="${r()*80}" y1="${y}" x2="${200+r()*120}" y2="${y}"/>`).join('')}</g>`:`<circle cx="${230+r()*60}" cy="${30+r()*20}" r="14" fill="${c}" opacity=".85"/>`;
+  return `<svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="180" fill="${a}"/>${sky}${hills}<rect y="120" width="320" height="60" fill="${b}"/><path d="M-10 ${y3+60} C${x1} ${y1+60},${x2} ${y2+80},330 ${y1+70}" stroke="#222" stroke-width="18" fill="none"/><path d="M-10 ${y3+60} C${x1} ${y1+60},${x2} ${y2+80},330 ${y1+70}" stroke="#fff" stroke-width="2" stroke-dasharray="10 10" fill="none"/></svg>`;
+}
+const envTag=e=>`<span class="tag" style="background:${(ENV[e]||ENV.Bay)[1]}">${esc(e)}</span>`;
+
+function status(now){
+  const c=cycle(),s=slot(),off=((now-anchor())%c+c)%c;
+  const idx=Math.floor(off/s),w=off-idx*s;
+  const start=now-w;
+  if(w<MAP_MS)return{idx,playing:true,start,end:start+MAP_MS,left:MAP_MS-w,frac:w/MAP_MS};
+  return{idx,playing:false,start:start+MAP_MS,end:start+s,left:s-w,frac:(w-MAP_MS)/(s-MAP_MS||1),next:(idx+1)%N};
+}
+function nextStarts(i,now,count){
+  const c=cycle(),a=anchor();let t=a+Math.floor((now-a)/c)*c+i*slot();
+  while(t+MAP_MS<=now)t+=c;while(t-c+MAP_MS>now)t-=c;
+  return Array.from({length:count},(_,k)=>t+k*c);
+}
+
+const $=id=>document.getElementById(id);
+let lastIdx=-1,lastPlay=null,sel=null;
+
+function hero(st){
+  const m=MAPS[st.playing?st.idx:st.next];
+  $('art').innerHTML=art(m);
+  $('state').textContent=st.playing?'Now playing':'Break — up next';
+  $('state').className=st.playing?'':'brk';
+  $('mapname').textContent=m.name;
+  $('meta').innerHTML=`${envTag(m.env)}<span>by ${esc(m.author)}</span><span>· map ${m.i+1} of ${N}</span>`;
+}
+function upNext(st,now){
+  const first=st.playing?st.idx+1:st.next+1;
+  const t0=(st.playing?st.end+cal.brk*1000:st.end+slot());
+  let h='';
+  for(let k=0;k<8;k++){
+    const m=MAPS[(first+k)%N];
+    const t=t0+k*slot();
+    h+=`<div class="row" data-i="${m.i}"><div class="thumb">${art(m)}</div><div><div class="nm">${esc(m.name)}</div><div class="sub">${esc(m.env)} · ${esc(m.author)}</div></div><div class="tm">${tfmt(t)}<div class="sub">in ${rel(t-now)}</div></div></div>`;
+  }
+  $('next').innerHTML=h;
+}
+function table(st,now){
+  $('tb').innerHTML=MAPS.map(m=>{
+    const cur=st.playing&&st.idx===m.i;const t=nextStarts(m.i,now,1)[0];
+    return `<tr data-i="${m.i}" class="${cur?'cur':''}"><td class="n">${m.i+1}</td><td>${esc(m.name)}</td><td>${esc(m.author)}</td><td>${esc(m.env)}</td><td class="t">${cur?'<span class="nowtag">On now</span>':esc(dfmt(t))}</td></tr>`}).join('');
+  $('cyc').textContent=`${N} maps · 10 min each + ${cal.brk}s break · full loop takes ${dur(cycle())} · times in your time zone`;
+}
+function results(now){
+  const q=$('q').value.trim().toLowerCase();
+  const hits=q?MAPS.filter(m=>m.name.toLowerCase().includes(q)||m.author.toLowerCase().includes(q)):[];
+  $('sugg').innerHTML=hits.slice(0,12).map(m=>`<button type="button" data-i="${m.i}" class="${sel===m.i?'on':''}">${esc(m.name)}</button>`).join('');
+  if(sel==null&&hits.length===1)sel=hits[0].i;
+  if(sel==null){$('res').innerHTML=q&&!hits.length?'<p class="sub">No map matches that.</p>':'<p class="sub">Pick a map to see its next five start times.</p>';return}
+  const m=MAPS[sel],ts=nextStarts(sel,now,5),on=ts[0]<=now;
+  $('res').innerHTML=`<div class="row" style="border:0"><div class="thumb">${art(m)}</div><div><h3>${esc(m.name)}</h3><div class="sub">${esc(m.env)} · ${esc(m.author)} · map ${m.i+1} of ${N}</div></div><div></div></div>
+  <div class="big">${on?`<b>On now</b> — ends in ${dur(ts[0]+MAP_MS-now)}`:`Next up in <b>${rel(ts[0]-now)}</b> at ${esc(dfmt(ts[0]))}`}</div>
+  ${ts.slice(on?1:0,on?5:5).map(t=>`<div class="row"><div class="sub">start</div><div>${esc(dfmt(t))}</div><div class="tm sub">in ${rel(t-now)}</div></div>`).join('')}`;
+}
+
+function tick(){
+  const now=Date.now(),st=status(now);
+  $('clock').textContent=new Date(now).toLocaleTimeString();
+  const key=(st.playing?st.idx:-1-st.next);
+  if(key!==lastIdx){lastIdx=key;hero(st);upNext(st,now);table(st,now);results(now)}
+  $('count').textContent=dur(st.left);
+  $('prog').style.width=(st.frac*100).toFixed(2)+'%';
+  $('until').textContent=st.playing?`Ends at ${tfmt(st.end)} · next: ${MAPS[(st.idx+1)%N].name}`:`Starts at ${tfmt(st.end)}`;
+  if(now%30000<1000){upNext(st,now);results(now)}
+}
+function refresh(){lastIdx=null;tick()}
+
+$('q').addEventListener('input',()=>{sel=null;results(Date.now())});
+$('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;results(Date.now())});
+function pick(i){sel=i;$('q').value=MAPS[i].name;results(Date.now());$('q').scrollIntoView({behavior:'smooth',block:'center'})}
+$('tb').addEventListener('click',e=>{const r=e.target.closest('tr');if(r)pick(+r.dataset.i)});
+$('next').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(+r.dataset.i)});
+
+$('smap').innerHTML=MAPS.map(m=>`<option value="${m.i}">${m.i+1}. ${esc(m.name)}</option>`).join('');
+function fillSync(){const st=status(Date.now());$('smap').value=st.playing?st.idx:st.next;const d=new Date(st.playing?st.end:st.end+MAP_MS);$('send').value=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;$('sbrk').value=cal.brk}
+fillSync();
+$('sf').addEventListener('submit',e=>{
+  e.preventDefault();
+  const [h,mi,s]=($('send').value||'').split(':').map(Number);
+  if(!Number.isFinite(h)){$('syncmsg').textContent='Enter the finish time.';return}
+  const d=new Date();d.setHours(h,mi,s||0,0);
+  if(d.getTime()-Date.now()>12*3600000)d.setDate(d.getDate()-1);
+  if(Date.now()-d.getTime()>12*3600000)d.setDate(d.getDate()+1);
+  const brk=Math.max(0,Math.min(120,+$('sbrk').value||0));
+  cal={i:+$('smap').value,end:d.getTime(),brk};
+  try{localStorage.setItem('iluu-cal2',JSON.stringify(cal))}catch(e){}
+  $('syncmsg').textContent=`Synced: ${MAPS[cal.i].name} ends at ${tfmt(cal.end)}.`;refresh();
+});
+$('reset').addEventListener('click',()=>{cal=DEF;try{localStorage.removeItem('iluu-cal2')}catch(e){}fillSync();$('syncmsg').textContent='Back to the default timing.';refresh()});
+
+addEventListener("claude:export",e=>e.detail.setRows("#tb",MAPS.map(m=>({"#":m.i+1,Map:m.name,Author:m.author,Env:m.env,"Next start":dfmt(nextStarts(m.i,Date.now(),1)[0])}))));
+refresh();setInterval(tick,250);
+}
+</script>
+</body>
+</html>
